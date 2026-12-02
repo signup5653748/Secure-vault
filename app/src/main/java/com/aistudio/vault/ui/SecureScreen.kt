@@ -70,6 +70,9 @@ fun SecureScreen(
     val hasUnsavedChanges by viewModel.hasUnsavedChanges.collectAsState()
     val currentGroup by viewModel.currentGroup.collectAsState()
     val error by viewModel.error.collectAsState()
+    val isSaving by viewModel.isSaving.collectAsState()
+    val dbUri by viewModel.dbUri.collectAsState()
+    val dbDisplayName = remember(dbUri) { viewModel.getDatabaseDisplayName() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     var sortOrder by remember { mutableStateOf("Default") }
     var showSortMenu by remember { mutableStateOf(false) }
@@ -109,7 +112,7 @@ fun SecureScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Database Name:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
-                            Text(dbUriState?.lastPathSegment?.substringAfterLast('/') ?: "KeePass Database", fontSize = 14.sp)
+                            Text(dbDisplayName, fontSize = 14.sp)
                             
                             Spacer(modifier = Modifier.height(4.dp))
                             Text("Encryption & Format:", fontWeight = FontWeight.SemiBold, fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
@@ -539,7 +542,13 @@ fun SecureScreen(
                     title = {
                         Column {
                             Text("Secure", fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                            Text(currentGroup?.name ?: "Database", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(
+                                text = dbDisplayName,
+                                fontSize = 14.sp,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
                         }
                     },
                     navigationIcon = {
@@ -564,8 +573,14 @@ fun SecureScreen(
                         }) {
                             Icon(Icons.Default.Lock, contentDescription = "Lock")
                         }
-                        IconButton(onClick = { viewModel.saveDatabase() }) {
-                            if (hasUnsavedChanges) {
+                        IconButton(
+                            onClick = { if (!isSaving) viewModel.saveDatabase() },
+                            enabled = !isSaving,
+                            modifier = Modifier.testTag("save_database_button")
+                        ) {
+                            if (isSaving) {
+                                ColorfulLoadingIndicator(modifier = Modifier.size(24.dp))
+                            } else if (hasUnsavedChanges) {
                                 BadgedBox(badge = { Badge { Text("!") } }) {
                                     Icon(Icons.Default.Save, contentDescription = "Save", tint = MaterialTheme.colorScheme.primary)
                                 }

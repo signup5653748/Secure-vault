@@ -89,6 +89,36 @@ class KeePassViewModel(application: Application) : AndroidViewModel(application)
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading.asStateFlow()
 
+    private val _isSaving = MutableStateFlow(false)
+    val isSaving: StateFlow<Boolean> = _isSaving.asStateFlow()
+
+    fun getDatabaseDisplayName(): String {
+        val uri = _dbUri.value ?: return "No Database"
+        try {
+            val cursor = context.contentResolver.query(
+                uri,
+                arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )
+            cursor?.use {
+                if (it.moveToFirst()) {
+                    val nameIndex = it.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (nameIndex != -1) {
+                        val displayName = it.getString(nameIndex)
+                        if (!displayName.isNullOrBlank()) {
+                            return displayName
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            // Fall back to URI path segment if provider query fails
+        }
+        return uri.lastPathSegment?.substringAfterLast('/') ?: "Unknown"
+    }
+
     private val _database = MutableStateFlow<KeePassDatabase?>(null)
     val database: StateFlow<KeePassDatabase?> = _database.asStateFlow()
 
@@ -753,9 +783,11 @@ class KeePassViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun realSaveDatabase() {
+        if (_isSaving.value) return
         val db = _database.value ?: return
         val uri = _dbUri.value ?: return
 
+        _isSaving.value = true
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val tempFile = java.io.File(context.cacheDir, "temp_db_${System.currentTimeMillis()}.kdbx")
@@ -804,6 +836,10 @@ class KeePassViewModel(application: Application) : AndroidViewModel(application)
                 e.printStackTrace()
                 withContext(Dispatchers.Main) {
                     _error.value = "Failed to save: ${e.localizedMessage ?: e.message ?: "Storage error"}"
+                }
+            } finally {
+                withContext(Dispatchers.Main) {
+                    _isSaving.value = false
                 }
             }
         }

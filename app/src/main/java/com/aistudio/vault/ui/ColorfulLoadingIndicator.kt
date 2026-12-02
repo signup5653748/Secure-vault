@@ -17,7 +17,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
-fun ColorfulLoadingIndicator(modifier: Modifier = Modifier) {
+fun ColorfulLoadingIndicator(modifier: Modifier = Modifier.size(64.dp)) {
     val infiniteTransition = rememberInfiniteTransition(label = "loading_transition")
     val angle by infiniteTransition.animateFloat(
         initialValue = 0f,
@@ -47,9 +47,9 @@ fun ColorfulLoadingIndicator(modifier: Modifier = Modifier) {
         Color(0xFF4285F4)  // Back to Blue
     )
 
-    Canvas(modifier = modifier.size(64.dp)) {
+    Canvas(modifier = modifier) {
         val sweepAngle = 270f
-        val strokeWidth = 6.dp.toPx()
+        val strokeWidth = (size.minDimension * 0.1f).coerceIn(2.dp.toPx(), 6.dp.toPx())
         val radius = size.minDimension / 2 - strokeWidth / 2
         val center = Offset(size.width / 2, size.height / 2)
         
