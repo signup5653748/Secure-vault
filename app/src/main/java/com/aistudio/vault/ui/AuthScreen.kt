@@ -60,7 +60,7 @@ fun AuthScreen(viewModel: KeePassViewModel, onNavigateToCreate: () -> Unit) {
     var password by remember { mutableStateOf("") }
 
     val filePickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
         if (uri != null) {
             viewModel.importFile(uri)
@@ -88,7 +88,7 @@ fun AuthScreen(viewModel: KeePassViewModel, onNavigateToCreate: () -> Unit) {
             
             Spacer(modifier = Modifier.height(16.dp))
             Button(
-                onClick = debounced { filePickerLauncher.launch("*/*") }
+                onClick = debounced { filePickerLauncher.launch(arrayOf("*/*")) }
             ) {
                 Icon(Icons.Default.FolderOpen, contentDescription = null)
                 Spacer(modifier = Modifier.width(8.dp))
@@ -145,7 +145,7 @@ fun AuthScreen(viewModel: KeePassViewModel, onNavigateToCreate: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 TextButton(
-                    onClick = debounced { filePickerLauncher.launch("*/*") }
+                    onClick = debounced { filePickerLauncher.launch(arrayOf("*/*")) }
                 ) {
                     Text("Select different")
                 }

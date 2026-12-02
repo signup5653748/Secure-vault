@@ -762,31 +762,49 @@ class KeePassViewModel(application: Application) : AndroidViewModel(application)
                 java.io.FileOutputStream(tempFile).use { fos ->
                     db.encode(fos)
                 }
-                
+
                 try {
-                    context.contentResolver.openOutputStream(uri, "wt")?.use { outputStream ->
-                        java.io.FileInputStream(tempFile).use { fis ->
-                            fis.copyTo(outputStream)
+                    val stream = try {
+                        context.contentResolver.openOutputStream(uri, "wt")
+                    } catch (e: SecurityException) {
+                        throw e
+                    } catch (_: Exception) {
+                        null
+                    } ?: context.contentResolver.openOutputStream(uri, "w")
+
+                    if (stream != null) {
+                        stream.use { outputStream ->
+                            java.io.FileInputStream(tempFile).use { fis ->
+                                fis.copyTo(outputStream)
+                            }
+                            outputStream.flush()
                         }
+                    } else {
+                        throw java.io.IOException("Failed to open file for writing. The storage provider may not allow overwriting.")
                     }
                 } finally {
                     tempFile.delete()
                 }
-                
+
                 val currentGroupUuid = _currentGroup.value?.uuid
                 if (currentGroupUuid != null) {
                     val newGroup = db.getGroup { it.uuid == currentGroupUuid }?.second ?: db.content.group
                     withContext(Dispatchers.Main) {
                         _currentGroup.value = newGroup
                         _hasUnsavedChanges.value = false
+                        _error.value = null
                     }
                 } else {
                     withContext(Dispatchers.Main) {
                         _hasUnsavedChanges.value = false
+                        _error.value = null
                     }
                 }
             } catch (e: Exception) {
                 e.printStackTrace()
+                withContext(Dispatchers.Main) {
+                    _error.value = "Failed to save: ${e.localizedMessage ?: e.message ?: "Storage error"}"
+                }
             }
         }
     }
