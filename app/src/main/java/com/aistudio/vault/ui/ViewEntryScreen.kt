@@ -31,9 +31,17 @@ import app.keemobile.kotpass.constants.BasicField
 import app.keemobile.kotpass.models.Entry
 import app.keemobile.kotpass.models.EntryValue
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -138,8 +146,108 @@ fun ViewEntryScreen(
                     tint = iconColor
                 )
             }
-            
-            Spacer(modifier = Modifier.height(32.dp))
+
+            val entryTitle = entry[BasicField.Title]?.content?.trim().orEmpty()
+            if (entryTitle.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = entryTitle,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.testTag("entry_title_text")
+                )
+            }
+
+            val entryUrl = entry[BasicField.Url]?.content?.trim().orEmpty()
+            if (entryUrl.isNotEmpty()) {
+                var isUrlHighlighted by remember(entryUrl) { mutableStateOf(false) }
+                val hapticFeedback = LocalHapticFeedback.current
+
+                LaunchedEffect(isUrlHighlighted) {
+                    if (isUrlHighlighted) {
+                        kotlinx.coroutines.delay(1200)
+                        isUrlHighlighted = false
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Surface(
+                        color = if (isUrlHighlighted) {
+                            MaterialTheme.colorScheme.primary.copy(alpha = 0.22f)
+                        } else {
+                            Color.Transparent
+                        },
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .combinedClickable(
+                                onClick = {
+                                    try {
+                                        val normalizedUrl = if (
+                                            entryUrl.startsWith("http://", ignoreCase = true) ||
+                                            entryUrl.startsWith("https://", ignoreCase = true)
+                                        ) {
+                                            entryUrl
+                                        } else {
+                                            "https://$entryUrl"
+                                        }
+                                        val intent = android.content.Intent(
+                                            android.content.Intent.ACTION_VIEW,
+                                            android.net.Uri.parse(normalizedUrl)
+                                        )
+                                        context.startActivity(intent)
+                                    } catch (_: Exception) {
+                                        // Ignore if no browser is available or URL is malformed
+                                    }
+                                },
+                                onLongClick = {
+                                    hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    isUrlHighlighted = true
+                                    clipboardManager.setText(AnnotatedString(entryUrl))
+                                }
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                            .testTag("entry_url_link")
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Link,
+                                contentDescription = "URL",
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = entryUrl,
+                                color = MaterialTheme.colorScheme.primary,
+                                fontSize = 14.sp,
+                                textDecoration = TextDecoration.Underline,
+                                textAlign = TextAlign.Center,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "Long press to copy",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.testTag("entry_url_hint")
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
